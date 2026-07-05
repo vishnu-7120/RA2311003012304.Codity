@@ -1,0 +1,353 @@
+// FlowForge Enterprise Workflow Orchestration Platform - Database Schema
+// Adapted from FlowForge Technical Specification v2.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============ AUTH & IDENTITY ============
+
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  passwordHash    String
+  firstName       String?
+  lastName        String?
+  status          String   @default("ACTIVE") // ACTIVE, SUSPENDED, PENDING_VERIFICATION
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  lastLoginAt     DateTime?
+  createdBy       String?
+  updatedBy       String?
+  ipAddress       String?
+  browser         String?
+  correlationId   String?
+
+  memberships     OrganizationMember[]
+  refreshTokens   RefreshToken[]
+  auditLogs       AuditLog[]            @relation("AuditActor")
+  createdOrgs     Organization[]        @relation("OrgCreator")
+  dashboardLayouts DashboardLayout[]
+  notifications   Notification[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id           String   @id @default(cuid())
+  userId       String
+  token        String   @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime @default(now())
+  ipAddress    String?
+  browser      String?
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// ============ ORGANIZATION ============
+
+model Organization {
+  id            String   @id @default(cuid())
+  name          String
+  slug          String   @unique
+  description   String?
+  ownerId       String
+  status        String   @default("ACTIVE") // ACTIVE, SUSPENDED, ARCHIVED
+  settings      String   @default("{}") // JSONB
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  createdBy     String?
+  updatedBy     String?
+  ipAddress     String?
+  correlationId String?
+
+  owner         User     @relation("OrgCreator", fields: [ownerId], references: [id])
+  members       OrganizationMember[]
+  projects      Project[]
+  auditLogs     AuditLog[]
+  notifications Notification[]
+
+  @@map("organizations")
+}
+
+model OrganizationMember {
+  id             String   @id @default(cuid())
+  organizationId String
+  userId         String
+  role           String   @default("MEMBER") // OWNER, ADMIN, MEMBER, VIEWER
+  joinedAt       DateTime @default(now())
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([organizationId, userId])
+  @@map("organization_members")
+}
+
+// ============ PROJECT ============
+
+model Project {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  slug           String
+  description    String?
+  status         String   @default("ACTIVE") // ACTIVE, ARCHIVED
+  configuration  String   @default("{}") // JSONB
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  createdBy      String?
+  updatedBy      String?
+  ipAddress      String?
+  browser        String?
+  correlationId  String?
+
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  queues         Queue[]
+
+  @@unique([organizationId, slug])
+  @@map("projects")
+}
+
+// ============ QUEUE ============
+
+model Queue {
+  id                    String   @id @default(cuid())
+  projectId             String
+  name                  String
+  priority              Int      @default(0)
+  concurrency           Int      @default(1)
+  timeoutSeconds        Int      @default(300)
+  status                String   @default("ACTIVE") // ACTIVE, PAUSED
+  retryPolicyId         String?
+  maxRetries            Int      @default(3)
+  deadLetterEnabled     Boolean  @default(true)
+  rateLimitPerMinute    Int      @default(0)
+  alertThresholdDepth   Int      @default(10000)
+  alertThresholdErrorRate Float  @default(5.0)
+  peakQueueSize         Int      @default(0)
+  jobsProcessedToday    Int      @default(0)
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  createdBy             String?
+  updatedBy             String?
+
+  project               Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  retryPolicy           RetryPolicy? @relation(fields: [retryPolicyId], references: [id])
+  jobs                  Job[]
+  scheduledJobs         ScheduledJob[]
+
+  @@unique([projectId, name])
+  @@map("queues")
+}
+
+model RetryPolicy {
+  id                String   @id @default(cuid())
+  name              String
+  strategy          String   @default("EXPONENTIAL") // FIXED, LINEAR, EXPONENTIAL
+  maxRetries        Int      @default(3)
+  baseDelayMs       Int      @default(1000)
+  maxDelayMs        Int      @default(3600000)
+  multiplier        Float    @default(2.0)
+  linearIncrementMs Int      @default(1000)
+  jitterEnabled     Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  queues            Queue[]
+
+  @@map("retry_policies")
+}
+
+// ============ JOB ============
+
+model Job {
+  id              String    @id @default(cuid())
+  queueId         String
+  type            String    @default("IMMEDIATE") // IMMEDIATE, DELAYED, SCHEDULED, RECURRING, BATCH
+  status          String    @default("DRAFT") // DRAFT, QUEUED, SCHEDULED, CLAIMED, RUNNING, COMPLETED, FAILED, CANCELLED
+  priority        Int       @default(0)
+  payload         String    @default("{}") // JSONB
+  result          String?   // JSONB
+  errorMessage    String?
+  scheduledAt     DateTime?
+  claimedBy       String?
+  claimedAt       DateTime?
+  startedAt       DateTime?
+  completedAt     DateTime?
+  attemptCount    Int       @default(0)
+  maxAttempts     Int       @default(3)
+  waitTimeMs      Int?
+  version         Int       @default(0) // optimistic lock
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  createdBy       String?
+  updatedBy       String?
+  correlationId   String?
+
+  queue           Queue           @relation(fields: [queueId], references: [id], onDelete: Cascade)
+  executions      JobExecution[]
+  dlqEntries      DeadLetterQueue[]
+
+  @@index([queueId, status])
+  @@index([status, scheduledAt])
+  @@index([claimedBy])
+  @@map("jobs")
+}
+
+model JobExecution {
+  id          String   @id @default(cuid())
+  jobId       String
+  workerId    String?
+  status      String   @default("RUNNING") // RUNNING, COMPLETED, FAILED
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  durationMs  Int?
+  output      String?  // JSONB
+  error       String?  // JSONB
+
+  job         Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  worker      Worker?  @relation(fields: [workerId], references: [id])
+
+  @@index([jobId])
+  @@index([workerId])
+  @@map("job_executions")
+}
+
+model DeadLetterQueue {
+  id           String   @id @default(cuid())
+  jobId        String
+  failedAt     DateTime @default(now())
+  errorMessage String?
+  stackTrace   String?
+  attemptCount Int      @default(0)
+  status       String   @default("PENDING_REVIEW") // PENDING_REVIEW, REQUEUED, DISCARDED
+
+  job          Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@map("dead_letter_queue")
+}
+
+// ============ WORKER ============
+
+model Worker {
+  id              String    @id @default(cuid())
+  name            String    @unique
+  hostname        String?
+  status          String    @default("ONLINE") // ONLINE, OFFLINE, SHUTTING_DOWN
+  maxConcurrency  Int       @default(5)
+  currentLoad     Int       @default(0)
+  version         String?
+  metadata        String    @default("{}") // JSONB
+  lastHeartbeatAt DateTime  @default(now())
+  registeredAt    DateTime  @default(now())
+  cpuUsage        Float     @default(0)
+  memoryUsage     Float     @default(0)
+  tags            String?   // comma-separated
+
+  executions      JobExecution[]
+
+  @@map("workers")
+}
+
+// ============ SCHEDULER ============
+
+model ScheduledJob {
+  id             String    @id @default(cuid())
+  queueId        String
+  name           String
+  cronExpression String?
+  scheduledAt    DateTime?  // for one-time schedules
+  intervalMs     Int?       // for interval schedules
+  payload        String     @default("{}") // JSONB
+  timezone       String     @default("UTC")
+  status         String     @default("ACTIVE") // ACTIVE, PAUSED, DISABLED
+  nextRunAt      DateTime?
+  lastRunAt      DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  createdBy      String?
+  updatedBy      String?
+
+  queue          Queue      @relation(fields: [queueId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextRunAt])
+  @@map("scheduled_jobs")
+}
+
+// ============ AUDIT ============
+
+model AuditLog {
+  id            Int      @id @default(autoincrement())
+  organizationId String?
+  actorId       String?
+  action        String
+  resourceType  String
+  resourceId    String?
+  details       String   @default("{}") // JSONB
+  ipAddress     String?
+  browser       String?
+  correlationId String?
+  createdAt     DateTime @default(now())
+
+  actor         User?    @relation("AuditActor", fields: [actorId], references: [id])
+  organization  Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, createdAt])
+  @@index([actorId])
+  @@index([correlationId])
+  @@index([resourceType, resourceId])
+  @@map("audit_logs")
+}
+
+// ============ NOTIFICATION ============
+
+model Notification {
+  id             String   @id @default(cuid())
+  organizationId String?
+  userId         String?
+  type           String   // WORKER_OFFLINE, DLQ_OVERFLOW, QUEUE_OVERFLOW, SYSTEM_ALERT, etc.
+  severity       String   @default("INFO") // INFO, WARNING, CRITICAL
+  title          String
+  message        String
+  status         String   @default("UNREAD") // UNREAD, READ, ACKNOWLEDGED
+  metadata       String   @default("{}")
+  createdAt      DateTime @default(now())
+  acknowledgedAt DateTime?
+  acknowledgedBy String?
+
+  organization   Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  user           User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, status])
+  @@index([userId, status])
+  @@map("notifications")
+}
+
+// ============ DASHBOARD ============
+
+model DashboardLayout {
+  id            String   @id @default(cuid())
+  userId        String
+  name          String
+  configuration String   @default("{}") // JSONB
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("dashboard_layouts")
+}

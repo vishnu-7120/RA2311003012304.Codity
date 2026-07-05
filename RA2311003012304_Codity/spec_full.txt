@@ -1,0 +1,1267 @@
+[Normal] Enterprise Workflow Orchestration Platform
+[Normal] FlowForge
+[Normal] FlowForge is an Enterprise Workflow Orchestration Platform that enables organizations to automate, schedule, execute, and monitor asynchronous business workflows through distributed worker nodes. It provides reliable execution, configurable retry policies, queue management, analytics, and operational visibility at scale.
+[Normal] Complete Technical Specification & System Design Document
+[Normal] Version 2.0 Enterprise Edition  |  July 2026
+[Heading 1] Table of Contents
+[Normal] Right-click the TOC and select "Update Field" to refresh page numbers
+[toc 1] Product Vision & Overview	3
+[toc 1] Problem Statement	5
+[toc 1] Business Requirements	7
+[toc 1] Functional Requirements	10
+[toc 1] Non-Functional Requirements	15
+[toc 1] Technology Stack	17
+[toc 1] High-Level Architecture	19
+[toc 1] Low-Level Design	23
+[toc 1] Module Breakdown	27
+[toc 1] Service Responsibilities	30
+[toc 1] Complete Database Design	33
+[toc 1] ER Diagram	38
+[toc 1] State Machines	40
+[toc 1] Sequence Diagrams	43
+[toc 1] Queue Architecture	47
+[toc 1] Worker Architecture	51
+[toc 1] Retry Strategies	54
+[toc 1] Scheduler Design	57
+[toc 1] Concurrency and Locking	60
+[toc 1] Dashboard Modules	63
+[toc 1] WebSocket Real-Time Communication	72
+[toc 1] API Versioning Strategy	75
+[toc 1] Enhanced Audit and Compliance	77
+[toc 1] Notification Center	80
+[toc 1] AI Insights Engine	83
+[toc 1] Security Architecture	86
+[toc 1] Logging and Observability	90
+[toc 1] Deployment Architecture	93
+[toc 1] Design Decisions and Trade-offs	96
+[Heading 1] Product Vision & Overview
+[Heading 2] What is FlowForge
+[Normal] FlowForge is an Enterprise Workflow Orchestration Platform that enables organizations to automate, schedule, execute, and monitor asynchronous business workflows through distributed worker nodes. It provides reliable execution, configurable retry policies, intelligent queue management, comprehensive analytics, and full operational visibility.
+[Normal] Built for mission-critical operations, FlowForge eliminates the complexity of building and maintaining distributed job processing infrastructure, enabling engineering teams to focus on business logic rather than plumbing. The platform handles millions of jobs daily across enterprise environments with 99.95% uptime SLA guarantees.
+[Heading 2] Vision
+[Normal] To become the industry standard for enterprise workflow orchestration, providing organizations with a battle-tested platform that eliminates infrastructure complexity while delivering unmatched reliability, observability, and operational control.
+[Heading 2] Tagline
+[Normal] "Automate. Monitor. Scale."
+[Heading 2] Core Value Proposition
+[Normal] Distributed Execution: Execute jobs reliably across hundreds of worker nodes with automatic failover and heartbeat monitoring.
+[Normal] Operational Visibility: Real-time dashboards, AI-powered insights, and comprehensive audit trails provide complete operational awareness.
+[Normal] Enterprise Security: Multi-tenant isolation, RBAC, encrypted communications, and compliance-ready audit logging.
+[Normal] Intelligent Resilience: Sophisticated retry engine with configurable strategies, Dead Letter Queue analysis, and self-healing capabilities.
+[Heading 2] Target Audience
+[Normal] Platform Engineers: Teams seeking robust, production-grade job orchestration infrastructure with horizontal scaling capabilities.
+[Normal] Software Architects: Architects evaluating workflow engine design patterns for enterprise-grade asynchronous processing.
+[Normal] DevOps Teams: Operations teams requiring comprehensive observability, alerting, and automated incident response.
+[Normal] Enterprise IT: Large organizations managing complex multi-step business processes across multiple departments.
+[Heading 2] Key Differentiators
+[Normal] Distributed Worker Architecture: Automatic failover, heartbeat monitoring, and horizontal scaling without downtime.
+[Normal] AI-Powered Operations: Intelligent insights, predictive alerting, and recommended actions for operational excellence.
+[Normal] Real-Time Operations Console: Live activity feeds, system health monitoring, and instant notification delivery via WebSocket.
+[Normal] Enterprise-Grade Audit: Complete traceability with IP address, browser fingerprinting, correlation IDs, and compliance reporting.
+[Heading 1] Problem Statement
+[Heading 2] The Challenge
+[Normal] Modern enterprise applications increasingly rely on asynchronous processing for operations that are too slow, resource-intensive, or unreliable to perform synchronously. Payment processing, report generation, data synchronization, email delivery, and third-party API integrations all require robust background job infrastructure.
+[Heading 2] Common Pain Points
+[Normal] Reliability: Jobs fail silently, get lost during deployments, or execute multiple times without proper idempotency guarantees. Production incidents caused by failed background jobs cost organizations millions in lost revenue and customer trust.
+[Normal] Scalability: Single-worker architectures become bottlenecks as throughput demands grow. Manual scaling is reactive rather than proactive, leading to queue backlogs and SLA violations during peak periods.
+[Normal] Observability: Limited visibility into job execution status, failure reasons, and system health makes debugging and optimization nearly impossible. Operations teams lack the tools to detect and diagnose issues before they impact customers.
+[Normal] Retry Complexity: Implementing proper retry logic with backoff strategies, dead letter queues, and failure analysis is error-prone and time-consuming. Most teams implement basic retry that either gives up too quickly or overwhelms failing dependencies.
+[Normal] Multi-Tenancy: Supporting multiple teams and projects with proper isolation and resource management adds significant architectural complexity. Enterprise environments require strict tenant boundaries and quota enforcement.
+[Normal] Operational Blindness: Without real-time dashboards, activity feeds, and intelligent alerting, operations teams are reactive rather than proactive. Critical issues escalate before they are detected.
+[Heading 2] Business Impact
+[Normal] Without a dedicated workflow orchestration platform, engineering teams spend 20-30% of their time building and maintaining job infrastructure rather than delivering business value. Failed background jobs lead to data inconsistency, missed SLAs, poor customer experiences, and compliance violations.
+[Heading 2] Solution Approach
+[Normal] FlowForge addresses these challenges through a carefully designed distributed architecture that separates concerns between job management, worker execution, scheduling, and observability. Each component is designed for independent scaling, fault tolerance, and operational clarity with enterprise-grade security and compliance built in from the ground up.
+[Heading 1] Business Requirements
+[Heading 2] Organization Management
+[Normal] BR-001: The system shall support multi-tenant organization isolation with complete data segregation between tenants.
+[Normal] BR-002: Each organization shall have independent projects, queues, jobs, and member management.
+[Normal] BR-003: Organization administrators shall manage members and roles with fine-grained permission control.
+[Normal] BR-004: Resource quotas shall be enforceable per organization including job limits, worker allocation, and storage.
+[Heading 2] Job Execution
+[Normal] BR-005: The system shall support immediate, delayed, scheduled, and recurring job types with timezone awareness.
+[Normal] BR-006: Jobs shall execute reliably with at-least-once delivery guarantees and idempotency support.
+[Normal] BR-007: Failed jobs shall be retried according to configurable policies with exponential backoff.
+[Normal] BR-008: Jobs exceeding retry limits shall be routed to a Dead Letter Queue for manual review.
+[Heading 2] Queue Management
+[Normal] BR-009: The system shall support multiple named queues per project with independent configuration.
+[Normal] BR-010: Queues shall support priority-based job ordering and configurable concurrency limits.
+[Normal] BR-011: Queues shall support pause/resume operations with zero-downtime configuration changes.
+[Normal] BR-012: Queue metrics and health status shall be observable in real-time through the dashboard and APIs.
+[Heading 2] Worker Management
+[Normal] BR-013: Workers shall register dynamically and report health via configurable heartbeat intervals.
+[Normal] BR-014: The system shall detect and handle worker failures gracefully within 90 seconds.
+[Normal] BR-015: Workers shall support concurrent job execution with configurable limits and resource-aware scheduling.
+[Normal] BR-016: Graceful shutdown shall ensure in-flight jobs complete or are reclaimed by other workers.
+[Heading 2] Observability
+[Normal] BR-017: Complete audit trail shall be maintained for all operations with IP address, browser, and correlation ID tracking.
+[Normal] BR-018: Execution logs shall be captured and made searchable with structured formatting.
+[Normal] BR-019: Dashboard shall provide real-time system health, performance metrics, and live activity feeds.
+[Normal] BR-020: Alerts shall be configurable for critical system conditions with multi-channel notification delivery.
+[Heading 2] Security
+[Normal] BR-021: Authentication shall use industry-standard JWT with refresh token rotation and secure session management.
+[Normal] BR-022: Role-based access control shall govern all API endpoints with organization-scoped permissions.
+[Normal] BR-023: API requests shall be validated, rate-limited, and logged for security monitoring.
+[Normal] BR-024: All credentials shall be encrypted at rest and in transit using industry-standard algorithms.
+[Heading 1] Functional Requirements
+[Heading 2] API Versioning
+[Normal] All APIs are versioned under /api/v1/ namespace. Future versions will use /api/v2/, /api/v3/, etc. Version negotiation is supported via URL path with deprecation headers returned for older versions.
+[Heading 2] Authentication Module (F-AUTH)
+[Normal] F-AUTH-01: User registration with email verification and password strength enforcement.
+[Normal] F-AUTH-02: Login with JWT access token (15-minute expiry) and refresh token (7-day expiry).
+[Normal] F-AUTH-03: Token refresh endpoint for seamless session continuation.
+[Normal] F-AUTH-04: Password reset with secure token-based flow and expiration.
+[Normal] F-AUTH-05: Session invalidation and logout with token blacklisting.
+[Heading 2] Organization Module (F-ORG)
+[Normal] F-ORG-01: Create organization with unique slug and configurable settings.
+[Normal] F-ORG-02: Invite members via email with role assignment (Owner, Admin, Member, Viewer).
+[Normal] F-ORG-03: Manage member roles with cascading permission updates.
+[Normal] F-ORG-04: Organization settings, quota management, and usage analytics.
+[Heading 2] Project Module (F-PROJ)
+[Normal] F-PROJ-01: Create project within an organization with environment isolation.
+[Normal] F-PROJ-02: Project-level configuration and environment variables.
+[Normal] F-PROJ-03: Project isolation — jobs, queues, and workers are project-scoped.
+[Normal] F-PROJ-04: Archive and delete projects with configurable data retention.
+[Heading 2] Queue Module (F-QUEUE)
+[Normal] F-QUEUE-01: Create queue with name, priority, and full configuration.
+[Normal] F-QUEUE-02: Configure queue properties: concurrency, timeout, retry policy, rate limiting.
+[Normal] F-QUEUE-03: Pause and resume queue processing with zero-downtime.
+[Normal] F-QUEUE-04: View comprehensive queue metrics: depth, saturation, throughput, latency, wait times.
+[Normal] F-QUEUE-05: Purge queue contents with confirmation and audit logging.
+[Heading 2] Job Module (F-JOB)
+[Normal] F-JOB-01: Enqueue job with payload, priority, target queue, and scheduling options.
+[Normal] F-JOB-02: Support job types: Immediate, Delayed, Scheduled, Recurring (cron), Batch.
+[Normal] F-JOB-03: Cancel pending jobs with graceful handling.
+[Normal] F-JOB-04: View complete job details: status, history, logs, execution time, worker assignment.
+[Normal] F-JOB-05: Requeue failed jobs from DLQ with optional payload modification.
+[Heading 2] Worker Module (F-WORKER)
+[Normal] F-WORKER-01: Worker registration with metadata, capabilities, and tags.
+[Normal] F-WORKER-02: Heartbeat mechanism with configurable intervals and stale detection.
+[Normal] F-WORKER-03: Job claiming with optimistic locking via SELECT FOR UPDATE SKIP LOCKED.
+[Normal] F-WORKER-04: Concurrent job execution up to configured limit with resource-aware scheduling.
+[Normal] F-WORKER-05: Graceful shutdown with in-flight job handling and reclaim.
+[Heading 2] Scheduler Module (F-SCHED)
+[Normal] F-SCHED-01: Cron-based recurring job scheduling with standard cron expressions.
+[Normal] F-SCHED-02: One-time scheduled jobs at specific datetime with timezone support.
+[Normal] F-SCHED-03: Schedule management: create, update, delete, enable/disable.
+[Normal] F-SCHED-04: Timezone-aware scheduling with automatic DST handling.
+[Normal] F-SCHED-05: Schedule execution history and next-run preview.
+[Heading 2] Dashboard Module (F-DASH)
+[Normal] F-DASH-01: Mission Control overview with customizable KPI cards and trend indicators.
+[Normal] F-DASH-02: Real-time job execution monitoring with live activity feed.
+[Normal] F-DASH-03: Worker status and utilization charts with health indicators.
+[Normal] F-DASH-04: Queue health and distribution visualization with saturation metrics.
+[Normal] F-DASH-05: Historical analytics and trend analysis with date range selection.
+[Normal] F-DASH-06: System Health panel: API, Database, Scheduler, Worker Service, Storage, Memory, CPU.
+[Normal] F-DASH-07: Quick Actions: Create Queue, Create Job, Retry Failed Jobs, Pause/Resume Queue, Export Logs.
+[Normal] F-DASH-08: Global Search across Jobs, Workers, Queues, and Projects.
+[Normal] F-DASH-09: Dashboard personalization: rearrange widgets, hide/show KPI cards, save layouts.
+[Heading 2] Notification Module (F-NOTIFY)
+[Normal] F-NOTIFY-01: Real-time notification center with critical alert classification.
+[Normal] F-NOTIFY-02: Configurable alert rules for queue depth, error rate, worker offline, DLQ overflow.
+[Normal] F-NOTIFY-03: Multi-channel delivery: in-app, email, Slack, PagerDuty, webhooks.
+[Normal] F-NOTIFY-04: Alert acknowledgment and escalation workflows.
+[Heading 2] AI Insights Module (F-AI)
+[Normal] F-AI-01: Operational insights dashboard with today's summary.
+[Normal] F-AI-02: Top worker identification and performance ranking.
+[Normal] F-AI-03: Slowest queue detection and bottleneck analysis.
+[Normal] F-AI-04: Most failed queue analysis with error pattern detection.
+[Normal] F-AI-05: Recommended actions based on system state and historical patterns.
+[Heading 1] Non-Functional Requirements
+[Heading 2] Performance
+[Normal] NFR-P01: API response time p95 < 200ms for non-analytics endpoints.
+[Normal] NFR-P02: Job enqueue throughput > 10,000 jobs/second per queue.
+[Normal] NFR-P03: Worker job claim latency < 50ms under normal load.
+[Normal] NFR-P04: Dashboard data refresh < 3 seconds for real-time metrics.
+[Normal] NFR-P05: WebSocket event delivery latency < 100ms.
+[Normal] NFR-P06: Support minimum 500 concurrent workers per deployment.
+[Heading 2] Scalability
+[Normal] NFR-S01: Horizontal scaling of worker nodes without downtime or job loss.
+[Normal] NFR-S02: Queue partitioning support for high-throughput scenarios.
+[Normal] NFR-S03: Database read replicas for analytics queries.
+[Normal] NFR-S04: Support for multiple scheduler instances with leader election.
+[Heading 2] Reliability
+[Normal] NFR-R01: 99.9% job execution success rate under normal conditions.
+[Normal] NFR-R02: Zero job loss during worker failures (jobs reclaimed within 30 seconds).
+[Normal] NFR-R03: Graceful degradation when external dependencies fail.
+[Normal] NFR-R04: Automatic recovery from database connection interruptions.
+[Heading 2] Availability
+[Normal] NFR-A01: 99.95% uptime SLA for core API services.
+[Normal] NFR-A02: Scheduled maintenance windows < 4 hours per month.
+[Normal] NFR-A03: Zero-downtime deployments with rolling updates.
+[Heading 2] Security
+[Normal] NFR-SEC01: All API communications over TLS 1.3.
+[Normal] NFR-SEC02: Password hashing using BCrypt with cost factor 12.
+[Normal] NFR-SEC03: JWT tokens with 15-minute expiry, refresh tokens with 7-day expiry.
+[Normal] NFR-SEC04: Rate limiting: 100 requests/minute per API key, 10/minute per IP.
+[Normal] NFR-SEC05: Input validation and SQL injection prevention on all endpoints.
+[Heading 2] Observability
+[Normal] NFR-O01: Structured JSON logging for all application events with correlation IDs.
+[Normal] NFR-O02: Distributed tracing across service boundaries.
+[Normal] NFR-O03: Metrics collection: throughput, latency, error rates, resource utilization.
+[Normal] NFR-O04: Alerting on critical thresholds: queue depth, worker count, error rate, DLQ size.
+[Heading 1] Technology Stack
+[Heading 2] Backend Technologies
+[Heading 2] Frontend Technologies
+[Heading 2] DevOps and Infrastructure
+[Heading 1] High-Level Architecture
+[Normal] FlowForge adopts a layered microservices-oriented architecture with clear separation of concerns. While deployed as a modular monolith for operational simplicity, the internal architecture follows service-oriented principles with well-defined boundaries and interfaces.
+[Heading 2] Architectural Layers
+[Normal] Presentation Layer: React SPA serving the dashboard and management interfaces with WebSocket real-time updates.
+[Normal] API Gateway Layer: REST API endpoints under /api/v1/ with authentication, validation, rate limiting, and versioning.
+[Normal] Service Layer: Core business logic organized into domain services with clear responsibility boundaries.
+[Normal] Data Access Layer: JPA repositories with query optimization, connection pooling, and read replica support.
+[Normal] Infrastructure Layer: External integrations including database, cache, WebSocket broker, and notification channels.
+[Heading 2] Core Services
+[Normal] Authentication Service: JWT management, user authentication, session handling, and token rotation.
+[Normal] Organization Service: Tenant management, member administration, RBAC enforcement, and quota management.
+[Normal] Project Service: Project lifecycle management, configuration, and environment isolation.
+[Normal] Queue Service: Queue CRUD, configuration, pause/resume, metrics aggregation, and saturation monitoring.
+[Normal] Job Service: Job lifecycle management, enqueue operations, status tracking, and execution history.
+[Normal] Worker Service: Worker registration, heartbeat monitoring, job claiming, and capacity management.
+[Normal] Scheduler Service: Cron scheduling, delayed job dispatch, timezone handling, and leader election.
+[Normal] Retry Service: Retry policy evaluation, backoff calculation, DLQ routing, and failure analysis.
+[Normal] Dashboard Service: KPI aggregation, chart data preparation, real-time metrics streaming via WebSocket.
+[Normal] Audit Service: Comprehensive event logging with IP, browser, correlation ID tracking, and compliance reporting.
+[Normal] Notification Service: Alert management, multi-channel delivery, escalation workflows, and WebSocket push.
+[Normal] AI Insights Service: Calculated operational summaries, performance rankings, bottleneck detection, and recommendations.
+[Heading 2] Communication Patterns
+[Normal] Synchronous: REST API for client-server and inter-service queries with standardized response formats.
+[Normal] Asynchronous: Database-backed job queue for worker communication with ACID guarantees.
+[Normal] Event-Driven: Application events for audit logging, metrics emission, and notification triggers.
+[Normal] Real-Time: WebSocket connections for live dashboard updates, worker status, job progress, and notifications.
+[Heading 2] Deployment Topology
+[Normal] API Server: Stateless Spring Boot application, horizontally scalable behind load balancer.
+[Normal] Worker Pool: Independent worker processes that poll for jobs with auto-scaling capabilities.
+[Normal] Scheduler Instance: Leader-elected singleton for time-based job dispatch with hot standby.
+[Normal] WebSocket Broker: Dedicated message broker for real-time client communication.
+[Normal] Database: PostgreSQL primary with read replicas for analytics and reporting queries.
+[Normal] Cache: Redis cluster for sessions, rate limiting, real-time counters, and pub/sub.
+[Heading 2] Architectural Principles
+[Normal] Single Responsibility: Each service owns one business capability with clear interfaces.
+[Normal] Fail Fast: Services degrade gracefully with circuit breaker patterns and fallback strategies.
+[Normal] Observability by Design: Every operation is traceable with correlation IDs, measurable with metrics, and loggable.
+[Normal] Security by Default: All endpoints require authentication, least-privilege access, encrypted communications.
+[Normal] Event Sourcing for Jobs: Complete job history preserved for audit, replay, and compliance.
+[Normal] API-First Design: All functionality exposed through versioned REST APIs with OpenAPI documentation.
+[Heading 1] Low-Level Design
+[Normal] The low-level design defines the internal structure of each module, including class hierarchies, interfaces, data flow, and interaction patterns.
+[Heading 2] Authentication Service Design
+[Normal] AuthController: REST endpoints for /api/v1/auth/login, /api/v1/auth/register, /api/v1/auth/refresh, /api/v1/auth/logout, /api/v1/auth/reset-password.
+[Normal] AuthService: Core logic for credential validation, token generation, session management, and security event logging.
+[Normal] JwtTokenProvider: JWT creation, parsing, validation with configurable expiry and issuer claims.
+[Normal] UserDetailsService: Spring Security integration for user loading with organization context.
+[Normal] PasswordEncoder: BCrypt hashing with configurable strength and entropy.
+[Normal] RefreshTokenRepository: Secure token storage with expiration and rotation support.
+[Heading 2] Queue Service Design
+[Normal] QueueController: CRUD endpoints under /api/v1/queues, pause/resume, purge, metrics.
+[Normal] QueueService: Business logic for queue management with quota enforcement.
+[Normal] QueueRepository: JPA repository with custom queries for queue lookup and metrics.
+[Normal] QueueMetricsCollector: Real-time depth, throughput, latency, saturation, and wait time calculation.
+[Normal] QueueConfiguration: Priority, concurrency, timeout, retry policy, rate limiting, and DLQ settings.
+[Normal] QueueSaturationCalculator: Computes queue saturation percentage based on depth vs. processing capacity.
+[Heading 2] Job Service Design
+[Normal] JobController: Enqueue, cancel, query, requeue endpoints under /api/v1/jobs with pagination.
+[Normal] JobService: Job lifecycle management, status transitions, and WebSocket event emission.
+[Normal] JobRepository: Complex queries with pagination, filtering, and full-text search.
+[Normal] JobFactory: Creation of different job types: Immediate, Delayed, Scheduled, Recurring, Batch.
+[Normal] JobStatusMachine: State transition validation and execution with event publishing.
+[Normal] JobExecutionRepository: Detailed execution tracking with timing and output capture.
+[Heading 2] Worker Service Design
+[Normal] WorkerController: Registration, heartbeat, status endpoints under /api/v1/workers.
+[Normal] WorkerService: Worker lifecycle management, health monitoring, and capacity tracking.
+[Normal] WorkerRepository: Worker metadata, status persistence, and analytics queries.
+[Normal] HeartbeatMonitor: Background task detecting stale workers with configurable timeout thresholds.
+[Normal] JobClaimService: Optimistic locking for atomic job claiming with queue priority awareness.
+[Normal] WebSocketWorkerBroadcaster: Real-time worker status updates pushed to connected dashboard clients.
+[Heading 2] Scheduler Service Design
+[Normal] ScheduleController: CRUD for scheduled jobs under /api/v1/schedules.
+[Normal] SchedulerService: Cron parsing, next-run calculation, and dispatch with timezone awareness.
+[Normal] ScheduledJobRepository: Schedule definitions, metadata, and execution history.
+[Normal] CronTriggerEngine: Cron expression evaluation with DST handling.
+[Normal] ScheduleExecutor: Background thread pool for dispatch with leader election.
+[Normal] TimezoneResolver: Timezone-aware scheduling logic with automatic transitions.
+[Heading 2] Retry Service Design
+[Normal] RetryPolicyEvaluator: Determines retry eligibility based on policy and attempt history.
+[Normal] BackoffCalculator: Implements Fixed, Linear, Exponential backoff strategies with jitter.
+[Normal] RetryPolicyRepository: Retry configuration persistence with queue-level overrides.
+[Normal] DeadLetterQueueService: Failed job routing, DLQ management, and reprocessing workflow.
+[Normal] RetryCounter: Tracks attempt counts per job with persistence across worker restarts.
+[Heading 2] Dashboard Service Design
+[Normal] DashboardController: KPI, chart data, metrics endpoints under /api/v1/dashboard with caching.
+[Normal] MetricsAggregator: Real-time and historical metrics calculation with time-series aggregation.
+[Normal] KpiCalculator: KPI card values with caching and trend computation.
+[Normal] ChartDataService: Time-series data preparation for Recharts with downsampling.
+[Normal] WebSocketDashboardHandler: Pushes real-time updates to subscribed dashboard clients.
+[Normal] SearchService: Global search across jobs, workers, queues, and projects with faceted results.
+[Heading 2] Audit Service Design
+[Normal] AuditController: Audit log querying, filtering, and export under /api/v1/audit.
+[Normal] AuditService: Event logging with enriched context: IP address, browser, correlation ID.
+[Normal] AuditRepository: High-volume audit storage with partitioning and retention policies.
+[Normal] AuditExportService: CSV/JSON export for compliance reporting with date range filtering.
+[Heading 2] Notification Service Design
+[Normal] NotificationController: Alert configuration, history, and acknowledgment under /api/v1/notifications.
+[Normal] NotificationService: Alert rule evaluation, multi-channel delivery, and escalation management.
+[Normal] WebSocketNotificationHandler: Real-time push notifications to connected clients.
+[Normal] ChannelDispatcher: Routes notifications to email, Slack, PagerDuty, or webhook channels.
+[Heading 2] AI Insights Service Design
+[Normal] InsightsController: Operational insights endpoint under /api/v1/insights.
+[Normal] InsightsCalculator: Computes daily summaries, rankings, and bottleneck analysis.
+[Normal] RecommendationEngine: Generates actionable recommendations based on system state and trends.
+[Heading 1] Module Breakdown
+[Normal] FlowForge is organized into 14 core modules, each encapsulating a specific domain capability. Modules communicate through well-defined APIs and shared events.
+[Heading 2] Module Overview
+[Heading 2] Module Dependencies
+[Normal] Auth Module: No dependencies — foundational module providing identity services.
+[Normal] Organization Module: Depends on Auth for user context and identity.
+[Normal] Project Module: Depends on Organization for tenant scoping.
+[Normal] Queue Module: Depends on Project for scoping and Retry Policy for defaults.
+[Normal] Job Module: Depends on Queue, Retry, and Audit for full lifecycle management.
+[Normal] Worker Module: Depends on Job for claiming and WebSocket for real-time updates.
+[Normal] Scheduler Module: Depends on Job and Queue for dispatch targets.
+[Normal] Dashboard Module: Depends on all operational modules for metrics aggregation.
+[Normal] Audit Module: Depends on Auth for actor tracking and all modules for event capture.
+[Normal] Notification Module: Depends on Dashboard for alert conditions and WebSocket for delivery.
+[Normal] AI Insights Module: Depends on Dashboard metrics and historical execution data.
+[Heading 2] Module Interaction Patterns
+[Normal] Modules follow a layered dependency graph with the Auth module at the foundation and the Dashboard module at the top. Cross-cutting concerns (logging, metrics, security, WebSocket broadcasting) are implemented as aspects or filters rather than direct dependencies, maintaining loose coupling between business modules.
+[Heading 1] Service Responsibilities
+[Heading 2] Auth Service
+[Normal] Responsibility: Authenticate users and manage session tokens with secure rotation.
+[Normal] Inputs: Credentials, refresh tokens, logout requests, password reset requests.
+[Normal] Outputs: JWT access tokens, refresh tokens, authenticated user context with organization.
+[Normal] Failure Modes: Invalid credentials, expired tokens, concurrent session limits, brute force detection.
+[Heading 2] Organization Service
+[Normal] Responsibility: Manage tenant boundaries, organization membership, and resource quotas.
+[Normal] Inputs: Organization CRUD, member invitations, role changes, quota configuration.
+[Normal] Outputs: Organization entities, member lists, role assignments, usage reports.
+[Normal] Failure Modes: Slug conflicts, member limit exceeded, last owner removal, quota violations.
+[Heading 2] Queue Service
+[Normal] Responsibility: Manage job queues with configurable processing behavior and comprehensive metrics.
+[Normal] Inputs: Queue definitions, configuration updates, pause/resume commands.
+[Normal] Outputs: Queue metadata, health status, metrics snapshots including saturation percentage.
+[Normal] Failure Modes: Name conflicts within project, invalid configuration values, quota exceeded.
+[Heading 2] Job Service
+[Normal] Responsibility: Orchestrate the complete job lifecycle from creation to completion with event publishing.
+[Normal] Inputs: Job definitions, enqueue requests, cancel commands, status updates.
+[Normal] Outputs: Job records, execution history, status updates, WebSocket events.
+[Normal] Failure Modes: Invalid payload, queue not found, status transition violations, timeout exceeded.
+[Heading 2] Worker Service
+[Normal] Responsibility: Manage worker registration, health monitoring, job claiming, and real-time status broadcasting.
+[Normal] Inputs: Worker registrations, heartbeats, job claim requests, shutdown signals.
+[Normal] Outputs: Worker status, claimed job assignments, health alerts, WebSocket updates.
+[Normal] Failure Modes: Stale heartbeats, claim conflicts, worker limit reached, network partitions.
+[Heading 2] Scheduler Service
+[Normal] Responsibility: Trigger job execution based on time-based rules with timezone awareness.
+[Normal] Inputs: Cron expressions, scheduled times, timezone preferences, enable/disable commands.
+[Normal] Outputs: Dispatched jobs, execution history, next-run predictions.
+[Normal] Failure Modes: Invalid cron expressions, missed executions, timezone ambiguities, leader election conflicts.
+[Heading 2] Retry Service
+[Normal] Responsibility: Evaluate retry eligibility, calculate next attempt timing, and manage DLQ routing.
+[Normal] Inputs: Failed job records, retry policies, attempt counters.
+[Normal] Outputs: Retry decisions, backoff durations, DLQ routing commands.
+[Normal] Failure Modes: Max retries exceeded, invalid retry configuration, DLQ capacity exceeded.
+[Heading 2] Dashboard Service
+[Normal] Responsibility: Aggregate and present operational data with real-time streaming and AI insights.
+[Normal] Inputs: Metrics queries, time range filters, dimension selections, personalization preferences.
+[Normal] Outputs: KPI values, chart datasets, audit log entries, system health status, recommendations.
+[Normal] Failure Modes: Query timeouts, data freshness issues, WebSocket connection drops.
+[Heading 1] Complete Database Design
+[Normal] The database schema is designed for relational integrity, query performance, and operational clarity. PostgreSQL is chosen for its robust support for JSON fields, full-text search, advisory locks, and advanced indexing.
+[Heading 2] Core Entity Tables
+[Heading 3] users
+[Normal] id (UUID, PK): Unique user identifier
+[Normal] email (VARCHAR(255), UNIQUE, NOT NULL): User email address
+[Normal] password_hash (VARCHAR(255), NOT NULL): BCrypt hashed password
+[Normal] first_name (VARCHAR(100)): User's first name
+[Normal] last_name (VARCHAR(100)): User's last name
+[Normal] status (VARCHAR(20), NOT NULL): ACTIVE, SUSPENDED, PENDING_VERIFICATION
+[Normal] created_at (TIMESTAMP): Account creation timestamp
+[Normal] updated_at (TIMESTAMP): Last update timestamp
+[Normal] last_login_at (TIMESTAMP): Last successful login timestamp
+[Normal] created_by (UUID, FK -> users): User who created this account (for audit trail)
+[Normal] updated_by (UUID, FK -> users): User who last updated this record
+[Normal] ip_address (VARCHAR(45)): IP address from last login
+[Normal] browser (VARCHAR(255)): Browser fingerprint from last login
+[Normal] correlation_id (VARCHAR(100)): Last request correlation ID
+[Heading 3] organizations
+[Normal] id (UUID, PK): Organization identifier
+[Normal] name (VARCHAR(200), NOT NULL): Display name
+[Normal] slug (VARCHAR(100), UNIQUE, NOT NULL): URL-friendly identifier
+[Normal] description (TEXT): Organization description
+[Normal] owner_id (UUID, FK -> users): Organization owner
+[Normal] status (VARCHAR(20)): ACTIVE, SUSPENDED, ARCHIVED
+[Normal] settings (JSONB): Flexible organization configuration
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Normal] created_by, updated_by (UUID, FK -> users): Audit trail
+[Normal] ip_address (VARCHAR(45)): Creation IP address
+[Normal] correlation_id (VARCHAR(100)): Request correlation ID
+[Heading 3] organization_members
+[Normal] id (UUID, PK): Membership identifier
+[Normal] organization_id (UUID, FK): Organization reference
+[Normal] user_id (UUID, FK): User reference
+[Normal] role (VARCHAR(20)): OWNER, ADMIN, MEMBER, VIEWER
+[Normal] joined_at (TIMESTAMP): Membership timestamp
+[Heading 3] projects
+[Normal] id (UUID, PK): Project identifier
+[Normal] organization_id (UUID, FK): Parent organization
+[Normal] name (VARCHAR(200), NOT NULL): Project name
+[Normal] slug (VARCHAR(100), NOT NULL): URL-friendly identifier
+[Normal] description (TEXT): Project description
+[Normal] status (VARCHAR(20)): ACTIVE, ARCHIVED
+[Normal] configuration (JSONB): Project-level settings
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Normal] created_by, updated_by (UUID, FK -> users): Audit trail
+[Normal] ip_address (VARCHAR(45)): Creation IP
+[Normal] browser (VARCHAR(255)): Creation browser
+[Normal] correlation_id (VARCHAR(100)): Request correlation ID
+[Heading 3] queues
+[Normal] id (UUID, PK): Queue identifier
+[Normal] project_id (UUID, FK): Parent project
+[Normal] name (VARCHAR(100), NOT NULL): Queue name
+[Normal] priority (INT, DEFAULT 0): Higher value = higher priority
+[Normal] concurrency (INT, DEFAULT 1): Max parallel executions per worker
+[Normal] timeout_seconds (INT, DEFAULT 300): Job execution timeout
+[Normal] status (VARCHAR(20)): ACTIVE, PAUSED
+[Normal] retry_policy_id (UUID, FK): Reference to retry policy
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Normal] created_by, updated_by (UUID, FK -> users): Audit trail
+[Normal] peak_queue_size (INT, DEFAULT 0): Maximum depth reached today
+[Normal] jobs_processed_today (INT, DEFAULT 0): Counter reset daily
+[Heading 3] retry_policies
+[Normal] id (UUID, PK): Policy identifier
+[Normal] name (VARCHAR(100)): Policy name
+[Normal] strategy (VARCHAR(20)): FIXED, LINEAR, EXPONENTIAL
+[Normal] max_retries (INT, DEFAULT 3): Maximum retry attempts
+[Normal] base_delay_ms (INT, DEFAULT 1000): Initial delay
+[Normal] max_delay_ms (INT, DEFAULT 3600000): Cap on delay (1 hour)
+[Normal] multiplier (DECIMAL, DEFAULT 2.0): Backoff multiplier
+[Heading 3] jobs
+[Normal] id (UUID, PK): Job identifier
+[Normal] queue_id (UUID, FK): Target queue
+[Normal] type (VARCHAR(20)): IMMEDIATE, DELAYED, SCHEDULED, RECURRING, BATCH
+[Normal] status (VARCHAR(20)): DRAFT, QUEUED, SCHEDULED, CLAIMED, RUNNING, COMPLETED, FAILED, CANCELLED
+[Normal] priority (INT, DEFAULT 0): Job-level priority override
+[Normal] payload (JSONB): Job input data
+[Normal] result (JSONB): Job output data
+[Normal] error_message (TEXT): Failure reason
+[Normal] scheduled_at (TIMESTAMP): For delayed/scheduled jobs
+[Normal] claimed_by (UUID, FK): Current worker
+[Normal] claimed_at (TIMESTAMP): Claim timestamp
+[Normal] started_at, completed_at (TIMESTAMP): Execution timing
+[Normal] attempt_count (INT, DEFAULT 0): Number of attempts
+[Normal] max_attempts (INT, DEFAULT 3): Maximum allowed attempts
+[Normal] wait_time_ms (INT): Time from enqueue to claim (calculated)
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Normal] created_by, updated_by (UUID, FK -> users): Audit trail
+[Normal] correlation_id (VARCHAR(100)): Request correlation ID
+[Heading 3] workers
+[Normal] id (UUID, PK): Worker identifier
+[Normal] name (VARCHAR(200)): Worker display name
+[Normal] hostname (VARCHAR(255)): Machine hostname
+[Normal] status (VARCHAR(20)): ONLINE, OFFLINE, SHUTTING_DOWN
+[Normal] max_concurrency (INT, DEFAULT 5): Parallel job limit
+[Normal] current_load (INT, DEFAULT 0): Active jobs
+[Normal] version (VARCHAR(50)): Worker software version
+[Normal] metadata (JSONB): Worker capabilities and tags
+[Normal] last_heartbeat_at (TIMESTAMP): Last heartbeat timestamp
+[Normal] registered_at (TIMESTAMP): Registration timestamp
+[Normal] cpu_usage (DECIMAL): Current CPU utilization %
+[Normal] memory_usage (DECIMAL): Current memory utilization %
+[Heading 3] job_executions
+[Normal] id (UUID, PK): Execution identifier
+[Normal] job_id (UUID, FK): Parent job
+[Normal] worker_id (UUID, FK): Executing worker
+[Normal] status (VARCHAR(20)): RUNNING, COMPLETED, FAILED
+[Normal] started_at, completed_at (TIMESTAMP): Execution timing
+[Normal] duration_ms (INT): Execution time in milliseconds
+[Normal] output (JSONB): Execution output
+[Normal] error (JSONB): Error details with stack trace
+[Heading 3] scheduled_jobs
+[Normal] id (UUID, PK): Schedule identifier
+[Normal] queue_id (UUID, FK): Target queue
+[Normal] name (VARCHAR(200)): Schedule name
+[Normal] cron_expression (VARCHAR(100)): Cron pattern
+[Normal] payload (JSONB): Job payload template
+[Normal] timezone (VARCHAR(50), DEFAULT 'UTC'): Schedule timezone
+[Normal] status (VARCHAR(20)): ACTIVE, PAUSED, DISABLED
+[Normal] next_run_at (TIMESTAMP): Calculated next execution
+[Normal] last_run_at (TIMESTAMP): Last execution timestamp
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Normal] created_by, updated_by (UUID, FK -> users): Audit trail
+[Heading 3] dead_letter_queue
+[Normal] id (UUID, PK): DLQ entry identifier
+[Normal] job_id (UUID, FK): Failed job reference
+[Normal] failed_at (TIMESTAMP): Failure timestamp
+[Normal] error_message (TEXT): Error message
+[Normal] stack_trace (TEXT): Full stack trace
+[Normal] attempt_count (INT): Number of attempts before DLQ
+[Normal] status (VARCHAR(20)): PENDING_REVIEW, REQUEUED, DISCARDED
+[Heading 3] audit_logs (Enhanced)
+[Normal] id (BIGSERIAL, PK): Audit entry identifier
+[Normal] organization_id (UUID, FK): Organization scope
+[Normal] actor_id (UUID, FK -> users): User who performed action
+[Normal] action (VARCHAR(100)): Operation performed
+[Normal] resource_type (VARCHAR(50)): Target entity type
+[Normal] resource_id (UUID): Target entity ID
+[Normal] details (JSONB): Before/after snapshots
+[Normal] ip_address (VARCHAR(45)): Client IP address
+[Normal] browser (VARCHAR(255)): Browser user agent
+[Normal] correlation_id (VARCHAR(100)): Request correlation ID for tracing
+[Normal] created_at (TIMESTAMP): Event timestamp
+[Normal] created_by (UUID, FK -> users): Actor reference
+[Heading 3] notifications
+[Normal] id (UUID, PK): Notification identifier
+[Normal] organization_id (UUID, FK): Organization scope
+[Normal] type (VARCHAR(50)): WORKER_OFFLINE, DLQ_OVERFLOW, QUEUE_OVERFLOW, SYSTEM_ALERT
+[Normal] severity (VARCHAR(20)): INFO, WARNING, CRITICAL
+[Normal] title (VARCHAR(255)): Notification title
+[Normal] message (TEXT): Notification message
+[Normal] status (VARCHAR(20)): UNREAD, READ, ACKNOWLEDGED
+[Normal] created_at (TIMESTAMP): Notification timestamp
+[Heading 3] dashboard_layouts
+[Normal] id (UUID, PK): Layout identifier
+[Normal] user_id (UUID, FK): Owner user
+[Normal] name (VARCHAR(100)): Layout name
+[Normal] configuration (JSONB): Widget positions, visibility, sizes
+[Normal] is_default (BOOLEAN): Whether this is the default layout
+[Normal] created_at, updated_at (TIMESTAMP): Audit timestamps
+[Heading 1] ER Diagram
+[Normal] The Entity-Relationship diagram illustrates the core relationships between FlowForge's primary entities. The schema follows a hierarchical ownership pattern from Organization down to individual Jobs, with Workers operating independently across queues.
+[Heading 2] Entity Relationships
+[Normal] User (1) -> (*) OrganizationMember: A user can belong to multiple organizations
+[Normal] Organization (1) -> (*) OrganizationMember: An organization has multiple members
+[Normal] Organization (1) -> (*) Project: An organization owns multiple projects
+[Normal] Project (1) -> (*) Queue: A project contains multiple queues
+[Normal] Queue (1) -> (*) Job: A queue holds multiple jobs
+[Normal] Queue (1) -> (1) RetryPolicy: A queue references one retry policy
+[Normal] Queue (1) -> (*) ScheduledJob: A queue has multiple scheduled job definitions
+[Normal] Worker (*) -> (*) Job: Workers claim jobs (many-to-many via claimed_by)
+[Normal] Job (1) -> (*) JobExecution: A job has multiple execution attempts
+[Normal] Job (1) -> (0..1) DeadLetterQueue: A failed job may be in the DLQ
+[Normal] User (1) -> (*) AuditLog: A user generates many audit entries
+[Normal] Organization (1) -> (*) Notification: An organization receives notifications
+[Normal] User (1) -> (0..1) DashboardLayout: A user has saved dashboard layouts
+[Heading 2] Key Constraints
+[Normal] Organization slug: Must be globally unique
+[Normal] Project slug: Must be unique within an organization
+[Normal] Queue name: Must be unique within a project
+[Normal] Worker name: Must be globally unique
+[Normal] Organization member: (organization_id, user_id) composite unique
+[Heading 1] State Machines
+[Normal] FlowForge implements formal state machines for both Job and Worker lifecycles to ensure valid state transitions and predictable behavior.
+[Heading 2] Job Lifecycle State Machine
+[Normal] The Job state machine defines all valid transitions between job states. Invalid transitions are rejected with descriptive error messages.
+[Heading 3] States
+[Normal] DRAFT: Job created but not yet submitted for execution
+[Normal] QUEUED: Job is in queue awaiting worker pickup
+[Normal] SCHEDULED: Job is scheduled for future execution
+[Normal] CLAIMED: Job has been claimed by a worker
+[Normal] RUNNING: Job is currently executing
+[Normal] COMPLETED: Job executed successfully
+[Normal] FAILED: Job execution failed
+[Normal] CANCELLED: Job was cancelled before completion
+[Heading 3] Valid Transitions
+[Normal] DRAFT -> QUEUED: Job submitted for immediate processing
+[Normal] DRAFT -> SCHEDULED: Job scheduled for future execution
+[Normal] QUEUED -> CLAIMED: Worker claims the job
+[Normal] QUEUED -> CANCELLED: Job cancelled while pending
+[Normal] SCHEDULED -> QUEUED: Schedule trigger fires
+[Normal] SCHEDULED -> CANCELLED: Scheduled job cancelled
+[Normal] CLAIMED -> RUNNING: Worker begins execution
+[Normal] CLAIMED -> QUEUED: Claim times out (worker failure)
+[Normal] RUNNING -> COMPLETED: Execution succeeds
+[Normal] RUNNING -> FAILED: Execution fails
+[Normal] FAILED -> QUEUED: Retry policy requeues the job
+[Normal] FAILED -> DEAD_LETTER: Max retries exceeded
+[Heading 3] Failure Path
+[Normal] RUNNING -> FAILED -> [retry check] -> QUEUED -> CLAIMED -> RUNNING -> ... When max retries exceeded: FAILED -> DEAD_LETTER_QUEUE
+[Heading 2] Worker Lifecycle State Machine
+[Heading 3] States
+[Normal] STARTING: Worker process initializing
+[Normal] REGISTERING: Worker sending registration to API
+[Normal] ONLINE: Worker registered and polling for jobs
+[Normal] CLAIMING: Worker has claimed a job
+[Normal] EXECUTING: Worker is processing a job
+[Normal] IDLE: Worker is online with no active jobs
+[Normal] SHUTTING_DOWN: Graceful shutdown in progress
+[Normal] OFFLINE: Worker has deregistered or heartbeat timed out
+[Heading 3] Valid Transitions
+[Normal] STARTING -> REGISTERING: Initialization complete
+[Normal] REGISTERING -> ONLINE: Registration acknowledged
+[Normal] ONLINE -> CLAIMING: Worker claims available job
+[Normal] ONLINE -> OFFLINE: Heartbeat timeout detected
+[Normal] CLAIMING -> EXECUTING: Job execution begins
+[Normal] EXECUTING -> IDLE: Job completes, worker available
+[Normal] IDLE -> CLAIMING: New job available
+[Normal] IDLE -> SHUTTING_DOWN: Shutdown signal received
+[Normal] EXECUTING -> SHUTTING_DOWN: Shutdown signal with active jobs
+[Normal] SHUTTING_DOWN -> OFFLINE: Graceful shutdown complete
+[Heading 1] Sequence Diagrams
+[Normal] Sequence diagrams illustrate the interaction patterns between FlowForge components for key business flows.
+[Heading 2] Job Enqueue and Execution Flow
+[Normal] 1. Client -> API: POST /api/v1/jobs (payload, queue, type)
+[Normal] 2. API -> Auth: Validate JWT token
+[Normal] 3. API -> Queue: Validate queue exists and is active
+[Normal] 4. API -> Job: Create job (status=QUEUED/SCHEDULED)
+[Normal] 5. Job -> DB: INSERT INTO jobs
+[Normal] 6. API -> WS: Emit job.created event via WebSocket
+[Normal] 7. API -> Audit: Log job creation with correlation ID
+[Normal] 8. Worker -> API: POST /api/v1/workers/{id}/claim
+[Normal] 9. API -> DB: SELECT ... FOR UPDATE SKIP LOCKED
+[Normal] 10. Worker -> API: PATCH /api/v1/jobs/{id}/status (RUNNING)
+[Normal] 11. API -> WS: Emit job.status_changed via WebSocket
+[Normal] 12. Worker -> API: PATCH /api/v1/jobs/{id}/status (COMPLETED/FAILED)
+[Normal] 13. API -> Retry: Evaluate retry (if FAILED)
+[Normal] 14. API -> Audit: Log state change with full context
+[Normal] 15. API -> WS: Emit job.completed or job.failed event
+[Heading 2] Worker Registration and Heartbeat Flow
+[Normal] 1. Worker -> API: POST /api/v1/workers/register (name, hostname, version, capabilities)
+[Normal] 2. API -> DB: INSERT INTO workers (status=ONLINE)
+[Normal] 3. API -> WS: Broadcast worker.online to dashboard subscribers
+[Normal] 4. Worker -> API: POST /api/v1/workers/{id}/heartbeat (every 30s)
+[Normal] 5. API -> DB: UPDATE workers SET last_heartbeat_at=NOW()
+[Normal] 6. Monitor -> DB: SELECT workers with stale heartbeats (every 60s)
+[Normal] 7. Monitor -> DB: UPDATE workers SET status=OFFLINE
+[Normal] 8. Monitor -> Job: Reclaim orphaned jobs
+[Normal] 9. Monitor -> WS: Broadcast worker.offline with alert severity
+[Normal] 10. Monitor -> Notify: Trigger WORKER_OFFLINE notification
+[Heading 2] Retry and Dead Letter Flow
+[Normal] 1. Job -> Retry: Job FAILED, attempt={n}
+[Normal] 2. Retry -> Policy: Fetch retry policy for queue
+[Normal] 3. Retry -> Backoff: Compute delay (strategy, base_delay, n)
+[Normal] 4. Retry -> DB: IF n < max_retries: UPDATE jobs SET status=QUEUED, scheduled_at=NOW()+delay
+[Normal] 5. Retry -> DB: IF n >= max_retries: UPDATE jobs SET status=FAILED_PERMANENTLY
+[Normal] 6. Retry -> DLQ: INSERT INTO dead_letter_queue (job_id, error, attempt_count)
+[Normal] 7. Retry -> Audit: Log permanent failure event
+[Normal] 8. Retry -> WS: Emit job.dlq_entry event
+[Normal] 9. Retry -> Notify: Trigger DLQ_OVERFLOW if threshold exceeded
+[Heading 2] WebSocket Real-Time Update Flow
+[Normal] 1. Client -> WS: Connect to /ws/dashboard with JWT auth
+[Normal] 2. WS -> Client: Acknowledge connection, send current state snapshot
+[Normal] 3. Job/Worker Events: Internal service events trigger broadcasts
+[Normal] 4. WS -> Clients: Push job.status_changed events to subscribed dashboards
+[Normal] 5. WS -> Clients: Push worker.heartbeat, worker.offline events
+[Normal] 6. Monitor -> WS: Push system.health updates (API, DB, Scheduler status)
+[Normal] 7. Notify -> WS: Push notification.created events for real-time alerts
+[Normal] 8. Client -> WS: Send heartbeat ping every 30 seconds
+[Normal] 9. WS -> Client: Respond with pong, maintain connection
+[Heading 1] Queue Architecture
+[Normal] The queue subsystem is the backbone of FlowForge, managing job ordering, priority, worker dispatch, and comprehensive metrics. It is designed for high throughput and reliable delivery.
+[Heading 2] Queue Model
+[Normal] FlowForge uses PostgreSQL as the queue backend with advisory locks for job claiming. This eliminates external dependencies while providing ACID guarantees for job state transitions.
+[Heading 2] Job Ordering Strategy
+[Normal] Primary sort: priority DESC (higher priority first)
+[Normal] Secondary sort: scheduled_at ASC (FIFO within priority)
+[Normal] Tertiary sort: created_at ASC (creation order tiebreaker)
+[Normal] Filter: status = QUEUED AND scheduled_at <= NOW()
+[Heading 2] Job Claiming with Advisory Locks
+[Normal] Workers claim jobs using SELECT FOR UPDATE SKIP LOCKED to ensure atomic, conflict-free job assignment without blocking other workers.
+[Heading 2] Comprehensive Queue Metrics
+[Heading 2] Queue Configuration Options
+[Heading 2] Pause and Resume
+[Normal] When a queue is paused, workers stop claiming new jobs from that queue. In-flight jobs continue execution. Resuming a queue restores normal job claiming behavior. The pause state is stored in the queue record and checked during the job claim query.
+[Heading 1] Worker Architecture
+[Normal] Workers are independent processes that poll FlowForge for jobs, execute them, and report results. The worker architecture is designed for reliability, horizontal scalability, and graceful degradation.
+[Heading 2] Worker Types
+[Normal] Dedicated Worker: Polls a specific queue exclusively with guaranteed capacity.
+[Normal] Shared Worker: Polls multiple queues with priority weighting and dynamic allocation.
+[Normal] Ephemeral Worker: Short-lived worker for burst processing with automatic termination.
+[Heading 2] Worker Lifecycle
+[Normal] 1. STARTUP: Load configuration, initialize connections, register capabilities.
+[Normal] 2. REGISTER: POST /api/v1/workers/register -> receive worker_id.
+[Normal] 3. POLL LOOP: Send heartbeat, claim job if capacity available, execute, repeat.
+[Normal] 4. SHUTDOWN: Stop accepting new jobs, wait for in-flight, report status, deregister.
+[Heading 2] Concurrency Model
+[Normal] Each worker maintains an internal thread pool for job execution. The pool size is configurable via max_concurrency. Jobs execute in isolation; failures in one job do not affect others. A semaphore controls the number of concurrent executions.
+[Heading 2] Heartbeat Protocol
+[Normal] Interval: Configurable, default 30 seconds
+[Normal] Timeout: 3 missed heartbeats (90 seconds) marks worker OFFLINE
+[Normal] Payload: Worker ID, current load, active job IDs, CPU%, memory%, timestamp
+[Normal] Stale Detection: Background monitor scans every 60 seconds
+[Heading 2] Graceful Shutdown
+[Normal] When a worker receives a shutdown signal (SIGTERM), it enters SHUTTING_DOWN state. It stops claiming new jobs but continues executing in-flight jobs. After the grace period (default 30s), any remaining claimed jobs are released back to the queue for other workers to pick up.
+[Heading 2] Worker Metrics
+[Heading 1] Retry Strategies
+[Normal] The retry engine is a critical reliability component that determines when and how failed jobs are reattempted. FlowForge supports three configurable retry strategies with jitter support.
+[Heading 2] Strategy: Fixed Delay
+[Normal] Waits a constant amount of time between each retry attempt. Suitable for transient failures with predictable recovery time.
+[Normal] Formula: delay = base_delay_ms
+[Normal] Example: base_delay_ms = 1000; Attempt 1: 1000ms, Attempt 2: 1000ms, Attempt 3: 1000ms
+[Heading 2] Strategy: Linear Backoff
+[Normal] Increases the delay linearly with each attempt. Suitable for failures where recovery time increases proportionally with attempts.
+[Normal] Formula: delay = base_delay_ms + (linear_increment_ms * (attempt - 1))
+[Normal] Example: base_delay_ms = 1000, increment = 1000; Attempt 1: 1000ms, Attempt 2: 2000ms, Attempt 3: 3000ms
+[Heading 2] Strategy: Exponential Backoff
+[Normal] Doubles (or multiplies) the delay with each attempt. Recommended for most failure scenarios as it reduces load on struggling dependencies.
+[Normal] Formula: delay = MIN(base_delay_ms * multiplier^(attempt-1), max_delay_ms)
+[Normal] Example: base_delay_ms = 1000, multiplier = 2, max_delay_ms = 30000; Attempt 1: 1000ms, Attempt 2: 2000ms, Attempt 3: 4000ms, Attempt 4: 8000ms, Attempt 5: 16000ms, Attempt 6: 30000ms (capped)
+[Heading 2] Retry Policy Configuration
+[Heading 2] Dead Letter Queue Integration
+[Normal] When a job exceeds its maximum retry attempts, it is permanently failed. If dead_letter_enabled is true for the queue, the job is moved to the Dead Letter Queue (DLQ) for manual review. DLQ entries include the full error context, stack trace, and attempt history.
+[Heading 1] Scheduler Design
+[Normal] The scheduler service manages time-based job execution, supporting both cron-style recurring schedules and one-time future execution. It is designed for accuracy, timezone awareness, and horizontal scalability.
+[Heading 2] Architecture
+[Normal] Schedule Store: PostgreSQL table holding schedule definitions
+[Normal] Cron Engine: Parses and evaluates cron expressions with DST handling
+[Normal] Dispatcher: Creates job records when schedules trigger
+[Normal] Leader Election: Ensures only one scheduler instance dispatches jobs
+[Heading 2] Schedule Types
+[Normal] Cron Schedule: Recurring execution using cron expressions (e.g., 0 9 * * MON-FRI)
+[Normal] One-Time Schedule: Single execution at a specific datetime
+[Normal] Interval Schedule: Fixed interval between executions (e.g., every 5 minutes)
+[Heading 2] Execution Flow
+[Normal] 1: Scheduler instance acquires leadership lock (advisory lock)
+[Normal] 2: Every polling_interval (default 10s): query due schedules
+[Normal] 3: For each due schedule: create job, calculate next_run_at, update schedule
+[Normal] 4: Release leadership lock on shutdown
+[Heading 2] Timezone Handling
+[Normal] Schedules support per-schedule timezone configuration. The scheduler stores all timestamps in UTC but evaluates cron expressions in the schedule's timezone. Daylight Saving Time transitions are handled by the cron parser.
+[Heading 2] Missed Execution Handling
+[Normal] If the scheduler is down during a scheduled execution time, it catches up on restart by evaluating all schedules with next_run_at in the past. The misfire_threshold (default 60 seconds) determines whether a missed execution is triggered immediately or skipped.
+[Heading 1] Concurrency and Locking
+[Normal] FlowForge handles concurrent access through a combination of database-level locking and application-level coordination. This ensures data consistency while maximizing throughput.
+[Heading 2] Advisory Locks for Job Claiming
+[Normal] PostgreSQL advisory locks provide a lightweight, application-level locking mechanism. They do not conflict with row-level locks and are released automatically at transaction end. The SKIP LOCKED clause ensures workers never block each other while competing for jobs.
+[Heading 2] Optimistic Locking
+[Normal] Entity versioning with @Version annotation prevents lost updates. If a worker's update conflicts with another transaction, an OptimisticLockException is thrown and the operation can be retried.
+[Heading 2] Pessimistic Locking
+[Normal] Pessimistic locking is used sparingly for operations requiring strict serialization, such as leader election for the scheduler and worker heartbeat state transitions.
+[Heading 2] Leader Election
+[Normal] The scheduler uses PostgreSQL advisory locks for leader election. Only the instance that acquires the advisory lock dispatches scheduled jobs. If the leader fails, another instance acquires the lock on its next polling cycle.
+[Heading 2] Connection Pooling
+[Heading 2] Race Condition Prevention
+[Normal] Job claims: SELECT ... FOR UPDATE SKIP LOCKED prevents double-claiming
+[Normal] Status transitions: Validated in application layer before commit
+[Normal] Worker heartbeat updates: Atomic compare-and-swap patterns
+[Normal] Schedule dispatching: Leader election prevents duplicate triggers
+[Heading 1] Dashboard Modules
+[Normal] The FlowForge dashboard provides real-time operational visibility through a React-based SPA with WebSocket integration. It is organized into functional modules that serve different operational personas, from executives to on-call engineers.
+[Heading 2] Mission Control (Executive Overview)
+[Normal] The landing page providing a high-level operational summary with customizable KPI cards and trend indicators. Users can personalize which cards are visible and their arrangement.
+[Heading 2] System Health Panel
+[Normal] Real-time monitoring of all critical infrastructure components with health indicators and status history.
+[Heading 2] Live Activity Feed
+[Normal] A continuously updating feed of system events displayed in real-time via WebSocket. Provides immediate awareness of operational events as they occur.
+[Heading 2] Quick Actions Toolbar
+[Normal] One-click access to common operational tasks, reducing mean-time-to-resolution for routine operations.
+[Heading 2] Global Search
+[Normal] Unified search across all entities with faceted results and quick navigation.
+[Normal] Jobs: Search by ID, payload content, status, worker assignment, date range
+[Normal] Workers: Search by name, hostname, status, version, tags
+[Normal] Queues: Search by name, project, status, depth range
+[Normal] Projects: Search by name, organization, member
+[Normal] Keyboard Shortcut: Ctrl+K opens global search from any page
+[Heading 2] Queue Intelligence
+[Normal] Queue list: Depth, saturation %, throughput, health status for all queues
+[Normal] Per-queue analytics: Job distribution charts (status breakdown), processing rate vs enqueue rate
+[Normal] Queue health indicators: Color-coded status: Healthy, Warning, Critical based on saturation and error rate
+[Normal] Operational controls: Pause/resume with confirmation, purge with audit logging
+[Normal] Historical trends: Queue depth, throughput, and latency over customizable time ranges
+[Heading 2] Worker Command Center
+[Normal] Worker grid: Status, load, CPU%, memory%, last heartbeat for all workers
+[Normal] Worker detail view: Execution history, claimed jobs, capability tags
+[Normal] Utilization charts: Load over time, capacity usage across the pool
+[Normal] Health alerts: Offline worker alerts with automatic reclaim status
+[Normal] Resource monitoring: CPU and memory utilization trends per worker
+[Heading 2] Execution Monitor
+[Normal] Real-time job stream: Live updating list with filtering by status, queue, worker, priority
+[Normal] Job detail panel: Full execution trace with payload, result, error, and timing
+[Normal] Execution timeline: Visual timeline of state transitions with duration at each step
+[Normal] Log viewer: Syntax-highlighted execution logs with search and export
+[Normal] Wait time analysis: Average wait time, longest waiting job, wait time distribution
+[Heading 2] Performance Analytics
+[Normal] Jobs Over Time: Time-series chart of job volume with trend line
+[Normal] Success Rate: Percentage of successful executions with moving average
+[Normal] Average Execution Time: Performance trend analysis with percentile breakdown
+[Normal] Retry Trend: Retry volume and retry success rate over time
+[Normal] Worker Utilization: Capacity usage across the pool with heat map
+[Normal] Queue Saturation: Saturation percentage trends with threshold alerts
+[Heading 2] Audit Logs
+[Normal] Filterable audit trail: Actor, action, resource type, IP address, browser, correlation ID, timestamp
+[Normal] Export: CSV/JSON export for compliance reporting with date range selection
+[Normal] Full-text search: Search across all audit entry details
+[Normal] Traceability: Click any correlation ID to see all related operations
+[Heading 2] Dashboard Personalization
+[Normal] Users can customize their dashboard experience to focus on the metrics most relevant to their role.
+[Normal] Rearrange Widgets: Drag-and-drop layout editor to reorder dashboard sections
+[Normal] Show/Hide KPI Cards: Toggle visibility of individual KPI cards
+[Normal] Save Layouts: Save multiple named layouts and switch between them
+[Normal] Default Layouts: Role-based default layouts (Executive, Operator, Developer)
+[Normal] Responsive Grid: Adaptive layout for different screen sizes
+[Heading 1] WebSocket Real-Time Communication
+[Normal] FlowForge uses WebSocket technology to deliver real-time updates to dashboard clients, eliminating the need for polling and providing immediate visibility into system state changes.
+[Heading 2] WebSocket Endpoints
+[Normal] /ws/dashboard: Main dashboard connection for KPI updates, charts, and system health
+[Normal] /ws/jobs: Job-specific updates: status changes, new jobs, completions
+[Normal] /ws/workers: Worker status updates: heartbeats, online/offline transitions
+[Normal] /ws/notifications: Real-time alert and notification delivery
+[Heading 2] Authentication
+[Normal] JWT Token: WebSocket connections authenticate using the same JWT access token as REST APIs
+[Normal] Token Refresh: Automatic reconnection with refreshed token when access token expires
+[Normal] Session Binding: WebSocket sessions bound to user identity and organization scope
+[Heading 2] Event Types
+[Normal] job.created: New job enqueued
+[Normal] job.status_changed: Job transitioned to new state
+[Normal] job.completed: Job finished successfully
+[Normal] job.failed: Job execution failed
+[Normal] job.dlq_entry: Job moved to dead letter queue
+[Normal] worker.online: Worker registered or came back online
+[Normal] worker.offline: Worker heartbeat timeout detected
+[Normal] worker.heartbeat: Periodic worker health update
+[Normal] queue.paused: Queue was paused
+[Normal] queue.resumed: Queue was resumed
+[Normal] notification.created: New alert or notification generated
+[Normal] system.health_updated: System health status changed
+[Normal] metrics.updated: Time-series metrics snapshot
+[Heading 2] Connection Management
+[Normal] Heartbeat: Client sends ping every 30 seconds; server responds with pong
+[Normal] Auto-Reconnect: Exponential backoff reconnection on connection loss
+[Normal] State Recovery: On reconnect, server sends full state snapshot to catch up
+[Normal] Connection Limits: Maximum 5 concurrent WebSocket connections per user
+[Heading 2] Scalability
+[Normal] Redis Pub/Sub: WebSocket events published to Redis for multi-instance broadcast
+[Normal] Topic Subscriptions: Clients subscribe to specific topics to receive only relevant events
+[Normal] Message Batching: High-frequency events batched to reduce network overhead
+[Heading 1] API Versioning Strategy
+[Normal] FlowForge implements URL-path-based API versioning to ensure backward compatibility and smooth migration paths for API consumers.
+[Heading 2] Version Format
+[Normal] Current Version: /api/v1/ — all API endpoints
+[Normal] Future Versions: /api/v2/, /api/v3/ — major breaking changes
+[Normal] Deprecation: Older versions receive deprecation headers 6 months before retirement
+[Heading 2] Deprecation Headers
+[Normal] Sunset Header: Indicates date when version will be retired
+[Normal] Deprecation Header: Boolean flag indicating deprecated endpoint
+[Normal] Link Header: URL to migration documentation
+[Heading 2] Breaking vs Non-Breaking Changes
+[Normal] Non-Breaking (patch): New fields added, bug fixes, performance improvements — same version
+[Normal] Breaking (major): Field removal, type changes, endpoint removal — new version
+[Heading 2] API Endpoint Structure
+[Normal] Authentication: POST /api/v1/auth/login, /api/v1/auth/refresh, etc.
+[Normal] Organizations: GET|POST /api/v1/organizations, /api/v1/organizations/{id}/members
+[Normal] Projects: GET|POST /api/v1/projects, /api/v1/projects/{id}
+[Normal] Queues: GET|POST /api/v1/queues, /api/v1/queues/{id}/pause|resume
+[Normal] Jobs: GET|POST /api/v1/jobs, /api/v1/jobs/{id}/cancel, /api/v1/jobs/{id}/retry
+[Normal] Workers: GET /api/v1/workers, POST /api/v1/workers/{id}/heartbeat
+[Normal] Schedules: GET|POST /api/v1/schedules, /api/v1/schedules/{id}/pause|resume
+[Normal] Dashboard: GET /api/v1/dashboard/kpi, /api/v1/dashboard/charts
+[Normal] Audit: GET /api/v1/audit/logs, /api/v1/audit/export
+[Normal] Notifications: GET /api/v1/notifications, PATCH /api/v1/notifications/{id}/acknowledge
+[Normal] Insights: GET /api/v1/insights/summary, /api/v1/insights/recommendations
+[Heading 1] Enhanced Audit and Compliance
+[Normal] FlowForge maintains a comprehensive audit trail for all operations, providing complete traceability for compliance, security forensics, and operational debugging.
+[Heading 2] Audit Data Model
+[Normal] actor_id: User who performed the action (foreign key to users table)
+[Normal] created_by: Same as actor_id for denormalized querying
+[Normal] updated_by: User who last modified a record (for entity updates)
+[Normal] ip_address: Client IP address in standard format (IPv4 or IPv6)
+[Normal] browser: Full user-agent string for browser identification
+[Normal] correlation_id: Unique request correlation ID linking all operations in a request chain
+[Heading 2] Tracked Events
+[Normal] Authentication: Login success/failure, logout, token refresh, password reset
+[Normal] Organization: Create, update, member invite, role change, settings modification
+[Normal] Project: Create, archive, delete, configuration changes
+[Normal] Queue: Create, update, pause, resume, purge, configuration changes
+[Normal] Job: Enqueue, cancel, status change, retry, DLQ routing
+[Normal] Worker: Register, heartbeat timeout, deregister, status change
+[Normal] Schedule: Create, update, enable, disable, delete
+[Normal] Security: Permission changes, API key creation, rate limit violations
+[Heading 2] Compliance Features
+[Normal] Immutable Logs: Audit entries are append-only; no modification allowed
+[Normal] Retention Policies: Configurable retention with automatic archival to cold storage
+[Normal] Export Formats: CSV and JSON export with date range filtering for compliance reporting
+[Normal] Correlation Tracing: Follow a single request through all services using correlation_id
+[Normal] Tamper Evidence: Cryptographic checksums on audit entries for integrity verification
+[Heading 2] Data Retention
+[Normal] Audit Logs: 7 years (compliance requirement)
+[Normal] Job Executions: 90 days active, 1 year archived
+[Normal] System Metrics: 30 days high-resolution, 1 year downsampled
+[Normal] WebSocket Events: Not persisted (real-time only)
+[Heading 1] Notification Center
+[Normal] The notification center provides real-time alerting for critical system conditions, enabling proactive incident response and operational awareness.
+[Heading 2] Notification Types
+[Heading 2] Alert Severity Levels
+[Normal] INFO: General operational information, no action required
+[Normal] WARNING: Potential issue detected, monitoring recommended
+[Normal] CRITICAL: Immediate action required, on-call paging triggered
+[Heading 2] Delivery Channels
+[Normal] In-App: Real-time badge and toast notifications via WebSocket
+[Normal] Email: SMTP delivery with HTML templates for detailed alerts
+[Normal] Slack: Direct message or channel post via Slack Webhook API
+[Normal] PagerDuty: Incident creation with severity-based escalation
+[Normal] Webhook: Custom HTTP POST to user-defined endpoints
+[Heading 2] Alert Rules
+[Normal] Queue Depth: Trigger when depth exceeds threshold for specified duration
+[Normal] Error Rate: Trigger when failure percentage exceeds threshold
+[Normal] Worker Offline: Trigger immediately when worker heartbeat times out
+[Normal] DLQ Overflow: Trigger when DLQ size exceeds configurable threshold
+[Normal] Queue Saturation: Trigger when saturation exceeds 80% for 5 minutes
+[Normal] API Latency: Trigger when p95 latency exceeds threshold
+[Normal] System Health: Trigger when any health component reports degraded status
+[Heading 2] Acknowledgment and Escalation
+[Normal] Acknowledge: User marks notification as acknowledged with optional note
+[Normal] Auto-Escalate: Unacknowledged CRITICAL alerts escalate after 15 minutes
+[Normal] Resolve: Automatic resolution when condition returns to normal
+[Normal] History: Complete notification history with acknowledgment audit trail
+[Heading 1] AI Insights Engine
+[Normal] The AI Insights Engine provides operational intelligence through calculated summaries, performance rankings, bottleneck detection, and actionable recommendations. For the MVP, all insights are computed from existing metrics without external AI services.
+[Heading 2] Today's Summary
+[Normal] Jobs Processed: Total jobs completed today with success rate
+[Normal] Average Execution Time: Mean duration across all completed jobs
+[Normal] Peak Queue Depth: Highest queue depth observed today
+[Normal] Worker Uptime: Percentage of time with at least one online worker
+[Normal] Retry Rate: Percentage of jobs that required at least one retry
+[Normal] DLQ Entries: Count of jobs moved to dead letter queue
+[Heading 2] Performance Rankings
+[Normal] Top Worker: Worker with most successful completions and lowest error rate
+[Normal] Slowest Queue: Queue with highest average job execution time
+[Normal] Most Failed Queue: Queue with highest failure rate (minimum 10 jobs)
+[Normal] Fastest Queue: Queue with lowest average wait time
+[Normal] Busiest Queue: Queue with highest throughput (jobs/minute)
+[Heading 2] Bottleneck Detection
+[Normal] Queue Saturation Alert: Queues exceeding 80% saturation for extended periods
+[Normal] Worker Starvation: Jobs waiting longer than threshold without worker pickup
+[Normal] Retry Loop Detection: Jobs repeatedly failing with same error pattern
+[Normal] Resource Exhaustion: Workers approaching CPU or memory limits
+[Heading 2] Recommended Actions
+[Normal] Scale Workers: Recommended when queue depth > threshold and workers at capacity
+[Normal] Adjust Concurrency: Suggested when worker CPU < 50% but queue growing
+[Normal] Review DLQ: Prompted when DLQ entries exceed threshold with error pattern analysis
+[Normal] Optimize Job: Suggested when specific job type consistently exceeds execution time
+[Normal] Update Retry Policy: Recommended when retry success rate below 20%
+[Normal] Pause Queue: Suggested when error rate spikes to prevent cascade failures
+[Heading 2] Implementation Notes
+[Normal] All AI Insights are calculated using SQL aggregation queries and in-memory analytics on the existing metrics data. No external AI services are required for the MVP. Insights are refreshed every 60 seconds and delivered via the dashboard REST API and WebSocket events.
+[Heading 1] Security Architecture
+[Normal] Security is a cross-cutting concern implemented at every layer of FlowForge. The architecture follows defense-in-depth principles with multiple security controls.
+[Heading 2] Authentication Flow
+[Normal] 1: Client POST /api/v1/auth/login (email, password)
+[Normal] 2: Server validates credentials against BCrypt hash
+[Normal] 3: Server generates Access Token (JWT, 15 min expiry) and Refresh Token (secure random, 7 days)
+[Normal] 4: Server returns tokens to client
+[Normal] 5: Client stores tokens (httpOnly cookie for refresh, memory for access)
+[Normal] 6: Client sends Access Token in Authorization: Bearer header
+[Normal] 7: Server validates JWT signature and expiry on each request
+[Normal] 8: On expiry, client uses Refresh Token to get new Access Token
+[Normal] 9: On logout, server invalidates Refresh Token and broadcasts session termination
+[Heading 2] JWT Configuration
+[Heading 2] Role-Based Access Control (RBAC)
+[Heading 2] API Security Controls
+[Normal] Input Validation: Jakarta Bean Validation on all request DTOs with custom validators
+[Normal] SQL Injection Prevention: Parameterized queries via JPA, no native SQL without review
+[Normal] Rate Limiting: Bucket4j library with per-API-key (100/min) and per-IP (10/min) limits
+[Normal] CORS: Configured with strict allowed origins and credential support
+[Normal] Security Headers: HSTS, X-Frame-Options, X-Content-Type-Options, CSP
+[Normal] Request Logging: All requests logged with IP, user agent, timing, correlation ID
+[Heading 2] Data Protection
+[Normal] Passwords: BCrypt hashed with cost factor 12
+[Normal] API Keys: Hashed with SHA-256, only shown once on creation
+[Normal] Sensitive Data: Encrypted at rest using AES-256-GCM
+[Normal] TLS: All communications over TLS 1.3 with perfect forward secrecy
+[Normal] Database: Connections use SSL with certificate verification
+[Heading 2] Audit and Compliance
+[Normal] Authentication Events: All login, logout, and failed attempts logged with IP and browser
+[Normal] Data Modifications: All changes recorded in audit log with before/after snapshots
+[Normal] Failed Access: Failed access attempts trigger rate limiting and security alerts
+[Normal] Session Binding: Session tokens bound to IP fingerprint for additional security
+[Heading 1] Logging and Observability
+[Normal] Comprehensive observability is essential for operating a distributed workflow platform at enterprise scale. FlowForge implements structured logging, distributed tracing, metrics collection, and health monitoring.
+[Heading 2] Structured Logging
+[Normal] Structured JSON logging is used throughout the application. Each log entry includes correlation IDs for tracing requests across components.
+[Normal] timestamp: ISO 8601 timestamp with millisecond precision
+[Normal] level: DEBUG, INFO, WARN, ERROR, FATAL
+[Normal] correlation_id: Request-scoped trace identifier
+[Normal] service: Service name (job-service, worker-service, etc.)
+[Normal] event: Event type (job_status_changed, worker_heartbeat, etc.)
+[Normal] context: Event-specific fields (job_id, worker_id, duration_ms, etc.)
+[Heading 2] Log Categories
+[Normal] Application: Business logic events at INFO/WARN/ERROR levels
+[Normal] Security: Auth events, access violations, rate limit triggers
+[Normal] Performance: Timing data, query execution plans, cache hit rates
+[Normal] Worker: Worker lifecycle events, job execution details
+[Normal] WebSocket: Connection events, message throughput, errors
+[Normal] Database: Query failures, connection pool status, slow queries
+[Heading 2] Metrics Collection
+[Normal] Job Metrics: Enqueued, claimed, completed, failed, retried counts
+[Normal] Queue Metrics: Depth, throughput, latency percentiles (p50, p95, p99), saturation %
+[Normal] Worker Metrics: Online count, utilization, heartbeat latency, CPU%, memory%
+[Normal] API Metrics: Request rate, response time (p50, p95, p99), error rate
+[Normal] WebSocket Metrics: Connection count, message rate, broadcast latency
+[Normal] System Metrics: CPU, memory, disk I/O, database connections
+[Heading 2] Distributed Tracing
+[Normal] Each API request generates a correlation_id that propagates through all service calls, database operations, WebSocket events, and audit log entries. This enables end-to-end request tracing for debugging and performance analysis.
+[Heading 2] Health Checks
+[Normal] /actuator/health/liveness: Application is running
+[Normal] /actuator/health/readiness: Application is ready to serve requests
+[Normal] /actuator/health/db: Database connectivity and query latency
+[Normal] /actuator/health/redis: Cache connectivity and response time
+[Normal] /actuator/health/websocket: WebSocket broker status
+[Heading 2] Alerting Rules
+[Heading 1] Deployment Architecture
+[Normal] FlowForge supports multiple deployment patterns, from local development to production Kubernetes clusters. The recommended production deployment uses Docker Compose for simplicity or Kubernetes for large-scale deployments.
+[Heading 2] Docker Compose Deployment
+[Normal] nginx: Reverse proxy, SSL termination, static file serving, WebSocket upgrade
+[Normal] api-server: Spring Boot application (2+ replicas for HA)
+[Normal] worker: Job execution workers (scalable replica count)
+[Normal] scheduler: Time-based job dispatcher (single instance with leader election)
+[Normal] websocket-broker: Redis-backed WebSocket broker for real-time communication
+[Normal] postgres: Primary database with automated backups
+[Normal] redis: Session cache, rate limiting, pub/sub for WebSocket
+[Normal] prometheus: Metrics collection and alerting rules
+[Normal] grafana: Metrics visualization and operational dashboards
+[Heading 2] Service Scaling
+[Heading 2] Environment Configuration
+[Normal] development: Local development with hot reload, debug logging, H2 DB option
+[Normal] staging: Production-like environment with anonymized data
+[Normal] production: Full security, monitoring, backups, TLS termination
+[Heading 2] CI/CD Pipeline
+[Normal] Build: Maven compile, unit tests, integration tests, package
+[Normal] Security Scan: Snyk dependency scan, SonarQube code quality, Trivy container scan
+[Normal] Deploy: Push image to registry, update Docker Compose/K8s manifests
+[Normal] Verify: Health checks, smoke tests, WebSocket connectivity validation
+[Normal] Rollback: Automated rollback on health check failure
+[Heading 2] Backup and Disaster Recovery
+[Normal] Database: Automated daily backups with 30-day retention, WAL archiving
+[Normal] Point-in-time Recovery: WAL archiving for PostgreSQL with 15-minute RPO
+[Normal] Configuration: Infrastructure as Code (Docker Compose/K8s files in Git)
+[Normal] RTO: 1 hour (Recovery Time Objective)
+[Normal] RPO: 15 minutes (Recovery Point Objective)
+[Heading 1] Design Decisions and Trade-offs
+[Heading 2] PostgreSQL as Queue Backend
+[Normal] Decision: Use PostgreSQL with advisory locks instead of Redis/RabbitMQ
+[Normal] Rationale: ACID guarantees, no additional infrastructure, works with existing expertise
+[Normal] Trade-off: Lower throughput than dedicated message brokers; mitigated by connection pooling and SKIP LOCKED
+[Heading 2] Modular Monolith vs Microservices
+[Normal] Decision: Modular monolith with internal service boundaries
+[Normal] Rationale: Operational simplicity, single deploy unit, shared database transactions
+[Normal] Trade-off: Cannot independently scale individual services; mitigated by horizontal scaling of the monolith
+[Heading 2] WebSocket vs Polling
+[Normal] Decision: WebSocket with Redis pub/sub for real-time updates
+[Normal] Rationale: Sub-second latency, reduced server load, better user experience
+[Normal] Trade-off: Increased connection management complexity; mitigated by auto-reconnect and heartbeat
+[Heading 2] Application-Level vs External Metrics
+[Normal] Decision: Calculated summaries from database (MVP) vs external AI service
+[Normal] Rationale: No external dependency, predictable performance, zero additional cost
+[Normal] Trade-off: Less sophisticated analysis; planned for v2 with optional ML integration
+[Heading 2] Audit Log Storage
+[Normal] Decision: PostgreSQL table with partitioning vs external log store
+[Normal] Rationale: Transactional consistency with application data, SQL queryability
+[Normal] Trade-off: Storage growth; mitigated by retention policies and archival
+[Normal] FlowForge
+[Normal] Enterprise Workflow Orchestration Platform
+[Normal] "Automate. Monitor. Scale."
+[Normal] enterprise@flowforge.io  |  www.flowforge.io
+[Normal] Copyright 2026 FlowForge Inc. All rights reserved.
+[Normal] Version 2.0 Enterprise Edition
+
+=== TABLE 0 ===
+Endpoint Pattern | Example | Description
+/api/v1/{resource} | /api/v1/jobs | Resource collection
+/api/v1/{resource}/{id} | /api/v1/jobs/123 | Single resource
+/api/v1/{resource}/{id}/{action} | /api/v1/jobs/123/retry | Resource action
+/api/v1/dashboard/* | /api/v1/dashboard/kpi | Dashboard analytics
+/api/v1/insights/* | /api/v1/insights/summary | AI insights
+/api/v1/audit/* | /api/v1/audit/logs | Audit trail
+/ws/* | /ws/dashboard | WebSocket endpoints
+
+=== TABLE 1 ===
+Component | Technology | Purpose
+Language | Java 21 (LTS) | Primary development language with virtual threads support
+Framework | Spring Boot 3.2.x | Application framework with auto-configuration and native image support
+Security | Spring Security 6.2.x | Authentication, authorization, and method security
+Data Access | Spring Data JPA 3.2.x | Repository abstraction over Hibernate ORM
+ORM | Hibernate 6.4.x | Object-relational mapping with second-level cache
+Validation | Jakarta Bean Validation 3.0 | Declarative input validation
+Build Tool | Maven 3.9.x | Dependency management and build automation
+JWT | JJWT 0.12.x | JSON Web Token generation and parsing
+Database | PostgreSQL 16.x | Primary persistent store with JSONB and advisory locks
+Cache | Redis 7.x | Session cache, rate limiting, and real-time counters
+WebSocket | Spring WebSocket | Real-time bidirectional communication for dashboards
+API Docs | SpringDoc OpenAPI | Automated OpenAPI 3.0 specification generation
+
+=== TABLE 2 ===
+Component | Technology | Purpose
+Framework | React 18.x | UI component library with concurrent features
+Language | TypeScript 5.3.x | Type-safe JavaScript with strict mode
+Styling | Tailwind CSS 3.4.x | Utility-first CSS framework
+Components | Shadcn/ui | Accessible UI component primitives
+State Management | React Query 5.x | Server state caching and synchronization
+Real-Time | Socket.IO Client | WebSocket connection management with auto-reconnect
+Charts | Recharts 2.x | Composable data visualization components
+Routing | React Router 6.x | Client-side navigation with lazy loading
+HTTP Client | Axios 1.6.x | API communication with interceptors
+Drag & Drop | @dnd-kit | Dashboard widget rearrangement
+
+=== TABLE 3 ===
+Component | Technology | Purpose
+Containerization | Docker | Application packaging with multi-stage builds
+Orchestration | Docker Compose / Kubernetes | Local development and production deployment
+Reverse Proxy | Nginx | Load balancing, SSL termination, static file serving
+CI/CD | GitHub Actions | Automated testing, security scanning, and deployment
+Monitoring | Prometheus + Grafana | Metrics collection, dashboards, and alerting
+Logging | ELK Stack (Elasticsearch, Logstash, Kibana) | Centralized log aggregation and search
+Tracing | Jaeger | Distributed tracing across service boundaries
+
+=== TABLE 4 ===
+Module | Package | Responsibility
+Authentication | auth | User login, registration, token management
+Organization | organization | Tenant isolation, member management
+Project | project | Project lifecycle, configuration
+Queue | queue | Queue CRUD, configuration, health metrics
+Job | job | Job lifecycle, execution tracking
+Worker | worker | Worker management, health checks, real-time updates
+Scheduler | scheduler | Delayed and recurring job dispatch
+Retry Engine | retry | Retry logic, DLQ management
+Dashboard | dashboard | Analytics, KPIs, chart data, search
+Audit | audit | Audit trail, compliance logging
+Notification | notification | Alert management, multi-channel delivery
+AI Insights | insights | Operational summaries, recommendations
+Security | security | Authentication, authorization, rate limiting
+Common | common | Shared utilities, base classes
+
+=== TABLE 5 ===
+Metric | Description | Calculation | Refresh
+Depth | Count of jobs in QUEUED status | COUNT(*) WHERE status='QUEUED' | Real-time
+Saturation % | Queue utilization percentage | depth / (workers * concurrency) * 100 | 5s
+Throughput | Jobs processed per minute | Completed jobs / time window | 10s
+Latency | Time from enqueue to claim | AVG(claimed_at - created_at) | 30s
+Avg Wait Time | Average time jobs wait in queue | AVG(wait_time_ms) | 30s
+Longest Waiting Job | Maximum wait time of any queued job | MAX(NOW() - created_at) | 10s
+Peak Queue Size | Maximum depth reached today | MAX(depth) since midnight | 1 min
+Jobs Processed Today | Total completed jobs today | COUNT(*) since midnight | 1 min
+Error Rate | Percentage of failed executions | failed / total * 100 | 1 min
+Processing Rate | Jobs completed per worker per minute | throughput / worker_count | 30s
+
+=== TABLE 6 ===
+Property | Type | Default | Description
+priority | INTEGER | 0 | Queue priority relative to others
+concurrency | INTEGER | 1 | Max parallel executions per worker
+timeout_seconds | INTEGER | 300 | Max execution time before timeout
+retry_policy_id | UUID | null | Reference to retry policy
+status | ENUM | ACTIVE | ACTIVE or PAUSED
+max_retries | INTEGER | 3 | Override default retry count
+dead_letter_enabled | BOOLEAN | true | Route to DLQ on permanent failure
+rate_limit_per_minute | INTEGER | 0 | 0 = unlimited, max jobs per minute
+alert_threshold_depth | INTEGER | 10000 | Queue depth alert threshold
+alert_threshold_error_rate | DECIMAL | 5.0 | Error rate % alert threshold
+
+=== TABLE 7 ===
+Metric | Description | Source
+Uptime | Time since registration | registered_at timestamp
+Jobs Processed | Total completed jobs | job_executions aggregate
+Success Rate | Percentage of successful executions | completed / total * 100
+Average Execution Time | Mean duration across all jobs | AVG(duration_ms)
+Current Load | Active executions / max concurrency | current_load / max_concurrency * 100
+CPU Utilization | Current CPU usage percentage | System metric from heartbeat
+Memory Utilization | Current memory usage percentage | System metric from heartbeat
+
+=== TABLE 8 ===
+Parameter | Type | Default | Description
+strategy | ENUM | EXPONENTIAL | FIXED, LINEAR, or EXPONENTIAL
+max_retries | INTEGER | 3 | Maximum retry attempts (0 = no retries)
+base_delay_ms | INTEGER | 1000 | Initial delay in milliseconds
+max_delay_ms | INTEGER | 3600000 | Maximum delay cap (1 hour)
+multiplier | DECIMAL | 2.0 | Exponential multiplier
+linear_increment_ms | INTEGER | 1000 | Linear increment amount
+jitter_enabled | BOOLEAN | true | Add random jitter to prevent thundering herd
+
+=== TABLE 9 ===
+Property | Value | Description
+maximum-pool-size | 20 | Max connections per instance
+minimum-idle | 5 | Minimum idle connections
+connection-timeout | 30000 | Max wait for connection (ms)
+idle-timeout | 600000 | Max idle time before eviction (ms)
+max-lifetime | 1800000 | Max connection lifetime (ms)
+leak-detection-threshold | 60000 | Warn if connection held > 60s
+
+=== TABLE 10 ===
+KPI Card | Metric | Refresh | Trend
+Total Jobs | All-time job count | 5 min | Cumulative
+Running Jobs | Currently executing | Real-time | Current
+Completed (24h) | Successfully finished | 1 min | Daily trend
+Failed (24h) | Failed executions | 1 min | Daily trend
+Pending Jobs | Queued + Scheduled count | Real-time | Current
+Retry Queue | Jobs awaiting retry | 1 min | Queue depth
+Dead Letter | Permanently failed jobs | 5 min | DLQ size
+Workers Online | Active worker count | Real-time | Pool health
+Avg Wait Time | Mean queue wait time | 30s | Performance
+System Health | Overall health score | Real-time | Status
+
+=== TABLE 11 ===
+Component | Status Values | Check Interval | Alert Threshold
+API | Healthy, Degraded, Down | 10s | Error rate > 5%
+Database | Healthy, Slow, Unavailable | 10s | Query time > 500ms
+Scheduler | Active, Standby, Down | 30s | Missed executions
+Worker Service | Healthy, Degraded, Down | 30s | 0 workers online
+Storage | Healthy, Warning, Critical | 60s | Disk > 85%
+Memory | Healthy, Warning, Critical | 30s | Usage > 90%
+CPU | Healthy, Warning, Critical | 30s | Usage > 80%
+
+=== TABLE 12 ===
+Event Type | Example | Severity
+Job Completed | Worker-1 completed Invoice Job #12345 | Info
+Queue Paused | Queue 'Payments' paused by admin@example.com | Warning
+Worker Online | Worker-2 (host-03) came online | Info
+Worker Offline | Worker-4 heartbeat timeout after 90s | Critical
+Retry Started | Job #12346 retry attempt 2/3 | Warning
+DLQ Entry | Job #12347 moved to DLQ after 5 failures | Critical
+Project Created | New project 'Data Pipeline' created | Info
+Schedule Triggered | Cron schedule 'Daily Report' triggered | Info
+
+=== TABLE 13 ===
+Action | Endpoint | Confirmation
+Create Queue | POST /api/v1/queues | No
+Create Job | POST /api/v1/jobs | No
+Retry Failed Jobs | POST /api/v1/jobs/retry-failed | Yes
+Pause Queue | POST /api/v1/queues/{id}/pause | Yes
+Resume Queue | POST /api/v1/queues/{id}/resume | No
+Export Logs | GET /api/v1/audit/export | No
+Purge Queue | DELETE /api/v1/queues/{id}/jobs | Yes (type confirmation)
+
+=== TABLE 14 ===
+Notification | Trigger Condition | Severity | Channels
+Worker Offline | Worker heartbeat timeout after 90s | Critical | In-App, Email, PagerDuty
+DLQ Overflow | DLQ size exceeds 100 entries | Warning | In-App, Email, Slack
+Queue Overflow | Queue depth > 10,000 for 5 min | Warning | In-App, Email, Slack
+High Error Rate | Error rate > 5% for 2 min | Critical | All channels
+Queue Saturation | Saturation > 80% for 5 min | Warning | In-App, Slack
+Zero Workers | No online workers for 1 min | Critical | All channels
+Schedule Missed | Cron schedule failed to trigger | Warning | In-App, Email
+Security Alert | Rate limit exceeded or brute force | Critical | In-App, Email
+
+=== TABLE 15 ===
+Property | Value | Description
+Algorithm | HS256 (HMAC with SHA-256) | Signing algorithm
+Access Token Expiry | 15 minutes | Short-lived for security
+Refresh Token Expiry | 7 days | Long-lived with rotation
+Property | Value | Description
+Issuer | flowforge.io | Token issuer claim
+Audience | flowforge-api | Token audience claim
+Secret | 256-bit random key | Environment variable
+
+=== TABLE 16 ===
+Role | Organization | Project | Queue | Job | Worker | Dashboard
+Owner | Full | Full | Full | Full | Full | Full
+Admin | Read/Update | Full | Full | Full | Read | Full
+Member | Read | Read | Read/Create | Full | Read | Read
+Viewer | Read | Read | Read | Read | Read | Read
+
+=== TABLE 17 ===
+Condition | Severity | Action | Channel
+Queue depth > 10,000 for > 5 min | Warning | Notify on-call | Slack
+Error rate > 5% for > 2 min | Critical | Page on-call | PagerDuty
+Worker count = 0 for > 1 min | Critical | Page on-call | PagerDuty + Email
+DLQ depth > 100 | Warning | Create ticket | Slack
+API p95 latency > 500ms | Warning | Investigate | Slack
+Database connections > 80% | Warning | Scale pool | Slack
+Queue saturation > 80% for > 5 min | Warning | Scale workers | Slack
+CPU usage > 90% for > 5 min | Critical | Scale infrastructure | PagerDuty
+
+=== TABLE 18 ===
+Service | Min Replicas | Max Replicas | Scaling Trigger
+nginx | 1 | 2 | Static (HA pair)
+api-server | 2 | 10 | CPU > 70%, Latency > 200ms
+worker | 2 | 50 | Queue depth > 1000
+scheduler | 1 | 2 | Static (HA with leader election)
+websocket-broker | 1 | 3 | Connections > 10,000
+postgres | 1 | 1+read | Manual (read replica)
+redis | 1 | 1 | Static (or Redis Cluster)
